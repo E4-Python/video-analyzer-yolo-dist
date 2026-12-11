@@ -21,7 +21,7 @@
 set -eu
 
 # Release 첨부 때 CI(scripts/fill_install_tags.py)가 채움
-APP_TAG="v0.1.0"
+APP_TAG="v0.2.0"
 APP_DIST_URL="${VIDEO_ANALYZER_YOLO_DIST_URL:-https://github.com/E4-Python/video-analyzer-yolo-dist/releases/download}"
 APP_GLOB='video_analyzer_yolo-*-cp315-cp315-*manylinux*x86_64*.whl'
 # 의존 dist wheel 목록: 한 줄에 `<wheel 이름> <공개 배포 저장소> <태그>`(태그는 pyproject [tool.uv.sources] 의 고정 태그)
@@ -271,6 +271,13 @@ EOF
   note "Python $stable 다운로드·설치(uv 관리형, 이미 있으면 건너뜀)"
   "$uv" python install "$stable" || fail "Python $stable 설치 실패"
   # --- 앱 고유: 설치 명령(추가 색인·overrides·--torch-backend 등이 필요하면 여기서) ---
+  # CPU 판 torch 와 opencv headless 만(download.py 의 COMPILE_EXTRA_ARGS·OVERRIDES 와 같은 뜻).
+  # 오프라인 묶음(UV_OFFLINE)은 묶음 wheel·UV_OVERRIDE 로 이미 정해져 있어 더하지 않음
+  if [ -z "${UV_OFFLINE:-}" ]; then
+    [ -n "$tmp_dir" ] || tmp_dir=$(mktemp -d)
+    printf '%s\n' "opencv-python ; sys_platform == 'never'" >"$tmp_dir/overrides.txt"
+    set -- "$@" --torch-backend cpu --overrides "$tmp_dir/overrides.txt"
+  fi
   "$uv" tool install --reinstall --managed-python --python "$stable" "$app" "$@" ||
     fail "uv tool install 실패"
   # --- 앱 고유 끝 ---

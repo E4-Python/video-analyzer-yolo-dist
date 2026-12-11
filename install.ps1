@@ -39,7 +39,7 @@
     try {
 
         # Release 첨부 때 CI(scripts/fill_install_tags.py)가 채움
-        $AppTag = 'v0.1.0'
+        $AppTag = 'v0.2.0'
         $AppDistUrl = if ($env:VIDEO_ANALYZER_YOLO_DIST_URL) { $env:VIDEO_ANALYZER_YOLO_DIST_URL } else { 'https://github.com/E4-Python/video-analyzer-yolo-dist/releases/download' }
         $AppGlob = 'video_analyzer_yolo-*-cp315-cp315-win_amd64.whl'
         # 의존 dist wheel 목록: wheel 이름·공개 배포 저장소·태그(태그는 pyproject [tool.uv.sources] 의 고정 태그)
@@ -308,11 +308,22 @@
 
         # 3) 돌던 서비스 정지: 정지 표지 → 30초 대기 → 시간 초과 때만 프로세스 트리 강제 종료
         #    (video-analyzer-yolo service stop 과 같은 순서. 이전 판에 그 명령이 없을 수 있어 직접 처리)
+        #    예약 작업 조회가 막힌 세션(SSH 표준 사용자의 CIM 접근 거부 등)은 종료 오류가 나
+        #    -ErrorAction 으로 막히지 않으므로 try 로 받고 서비스 정지만 건너뜀
+        function Get-AppTasks([string]$Name) {
+            try {
+                if ($Name) { return @(Get-ScheduledTask -TaskPath $TaskPath -TaskName $Name -ErrorAction SilentlyContinue) }
+                return @(Get-ScheduledTask -TaskPath $TaskPath -ErrorAction SilentlyContinue)
+            } catch {
+                Note "예약 작업 조회 불가($($_.Exception.Message.Trim())): 돌던 서비스 정지 건너뜀"
+                return @()
+            }
+        }
         function Test-TaskRunning([string]$Name) {
-            $t = Get-ScheduledTask -TaskPath $TaskPath -TaskName $Name -ErrorAction SilentlyContinue
+            $t = Get-AppTasks $Name | Select-Object -First 1
             return ($t -and $t.State -eq 'Running')
         }
-        $tasks = @(Get-ScheduledTask -TaskPath $TaskPath -ErrorAction SilentlyContinue)
+        $tasks = @(Get-AppTasks)
         foreach ($task in $tasks) {
             if ($task.State -ne 'Running') { continue }
             $name = $task.TaskName
@@ -348,8 +359,21 @@
             Fail "Python $stable 설치 실패: 종료 코드 $LASTEXITCODE"
         }
         # --- 앱 고유: 설치 명령(추가 색인·overrides·--torch-backend 등이 필요하면 여기서) ---
-        & $uv tool install --reinstall --managed-python --python $stable $app @withArgs
-        $code = $LASTEXITCODE
+        # CPU 판 torch 와 opencv headless 만(download.py 의 COMPILE_EXTRA_ARGS·OVERRIDES 와 같은 뜻).
+        # 오프라인 묶음(UV_OFFLINE)은 묶음 wheel·UV_OVERRIDE 로 이미 정해져 있어 더하지 않음
+        $appArgs = @()
+        $overridesFile = $null
+        if (-not $env:UV_OFFLINE) {
+            $overridesFile = Join-Path ([IO.Path]::GetTempPath()) ('video-analyzer-yolo-overrides-' + [guid]::NewGuid().ToString('N') + '.txt')
+            [IO.File]::WriteAllText($overridesFile, "opencv-python ; sys_platform == 'never'`n", (New-Object Text.UTF8Encoding($false)))
+            $appArgs = @('--torch-backend', 'cpu', '--overrides', $overridesFile)
+        }
+        try {
+            & $uv tool install --reinstall --managed-python --python $stable $app @withArgs @appArgs
+            $code = $LASTEXITCODE
+        } finally {
+            if ($overridesFile) { Remove-Item -LiteralPath $overridesFile -Force -ErrorAction SilentlyContinue }
+        }
         # --- 앱 고유 끝 ---
         if ($code -ne 0) {
             Fail "uv tool install 실패: 종료 코드 $code"
