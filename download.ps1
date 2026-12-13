@@ -1,5 +1,5 @@
 # video-analyzer-yolo 오프라인 설치 묶음(zip) 만들기(인터넷 PC, Windows): uv 를 준비하고 같은 판의 download.py 를 받아 실행
-# - 결과 zip 은 현재 폴더에 생김. OS 기본은 둘 다(all), 고르려면 환경변수 OFFLINE_OS=linux|windows (irm | iex 는 인자를 못 받음)
+# - 결과 zip 은 현재 폴더에 생김. 플랫폼 기본은 셋 모두(all), 고르려면 환경변수 OFFLINE_OS=linux-x86_64|linux-arm64|windows|linux (irm | iex 는 인자를 못 받음)
 # - 환경변수 OFFLINE_CHECK=1: 받기 없이 Release 파일 구성만 확인(CI 가 깨진 download 를 거름)
 # - download.py 는 공개 배포 저장소 Release(https://github.com/E4-Python/video-analyzer-yolo-dist)에서 받음. 기준 주소는
 #   환경변수 VIDEO_ANALYZER_YOLO_DIST_URL 로 덮어씀(…/releases/download 에 해당, install.ps1 과 같음, 시험·미러용)
@@ -20,7 +20,7 @@
     $tmpDir = $null
     try {
         # Release 첨부 때 CI(scripts/fill_install_tags.py)가 채움
-        $AppTag = 'v0.2.0'
+        $AppTag = 'v0.3.0'
         $AppDistUrl = if ($env:VIDEO_ANALYZER_YOLO_DIST_URL) { $env:VIDEO_ANALYZER_YOLO_DIST_URL } else { 'https://github.com/E4-Python/video-analyzer-yolo-dist/releases/download' }
 
         function Note([string]$Message) { [Console]::Error.WriteLine($Message) }

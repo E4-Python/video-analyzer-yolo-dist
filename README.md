@@ -1,11 +1,12 @@
 # video-analyzer-yolo
 
-video-analyzer-yolo 의 공개 배포 저장소입니다. 소스는 비공개이고, 이 저장소에는 배포 파일(Release 첨부)과
+RTSP 스트림·녹화 파일을 YOLO 로 분석해 프레임마다 원시 검출(박스·클래스·신뢰도)을 남기는 추출기입니다. 이 저장소는 공개 배포 저장소입니다. 소스는 비공개이고, 이 저장소에는 배포 파일(Release 첨부)과
 최신 정식판의 설치 스크립트·예시 설정(main 브랜치)만 있습니다.
 
 ## 설치
 
-최신 정식판을 설치합니다. 다시 실행하면 최신판으로 갱신합니다.
+최신 정식판을 설치합니다. 첫 설치 때는 설정 파일도 만듭니다. 지원 플랫폼은 Windows(x86_64), Linux(x86_64·aarch64, glibc 2.28 이상)이며
+aarch64 는 64비트 Raspberry Pi OS·Debian 입니다(실제 Raspberry Pi 에서는 확인하지 못했습니다).
 
 ### Linux
 
@@ -45,21 +46,57 @@ iwr https://github.com/E4-Python/video-analyzer-yolo-dist/releases/download/<태
 
 Release 첨부의 무결성은 `SHA256SUMS` 로 확인합니다(`sha256sum -c SHA256SUMS --ignore-missing`).
 
-## 설정
+### 오프라인 설치
 
-설치 뒤 `video-analyzer-yolo init` 으로 사용자 설정 폴더(Linux `~/.config/video-analyzer-yolo/`, Windows `%APPDATA%\video-analyzer-yolo\`)에
-`config.yaml` 을 만들어 고치고, `video-analyzer-yolo live --dry-run` 으로 확인한 뒤 `video-analyzer-yolo service install` 로 상시 실행합니다.
-`video-analyzer-yolo -v` 는 설치된 판을 출력합니다(상세 로그는 `--verbose`).
+인터넷이 있는 PC 에서 묶음 zip 을 만들어 옮깁니다(플랫폼마다 zip 하나, 기본 모델 `yolo11n` 포함).
 
-예시 설정: [config.example.yaml](https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/config.example.yaml)
+```bash
+curl -fsSL https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/download.sh | bash
+```
 
-오프라인 설치는 설치 스크립트와 현재 OS 용 wheel 3개(`video_analyzer_yolo`, 공통 라이브러리
-[`e4cli`](https://github.com/E4-Python/cli-base-dist/releases)·[`rtsp_endpoint`](https://github.com/E4-Python/rtsp-endpoint-dist/releases))를
-한 폴더에 두고 스크립트를 파일로 실행합니다.
+```powershell
+irm https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/download.ps1 | iex
+```
 
-## 지원 플랫폼
+오프라인 PC 에서 zip 을 풀고 `sh setup.sh`(Windows `powershell -ExecutionPolicy Bypass -File setup.ps1`)를 실행합니다.
+한 플랫폼만 만들려면 `--os linux-x86_64|linux-arm64|windows`(환경변수 `OFFLINE_OS`)를 줍니다.
 
-Linux(x86_64)·Windows(x86_64). 정확한 요구 조건은 Release 의 wheel 파일 이름 태그를 따릅니다.
+## 사용
+
+1. 설정 파일(Linux `~/.config/video-analyzer-yolo/config.yaml`, Windows `%APPDATA%\video-analyzer-yolo\config.yaml`)에서
+   `rtsp_base_url`(카메라 주소)과 필요하면 `infer_fps`·`model`·`raw_dir` 를 고칩니다.
+   예시: [config.example.yaml](https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/config.example.yaml)
+2. 확인: `video-analyzer-yolo live --dry-run`(`video-analyzer-yolo -v` 는 설치된 판)
+3. 실행: `video-analyzer-yolo live`(녹화 파일은 `batch`), 임시 실행은 `background start`
+4. 상시 실행: `video-analyzer-yolo service install`(Linux systemd 사용자 유닛, Windows 작업 스케줄러)
+
+Raspberry Pi 5 는 `infer_fps: 2` 로 시작합니다. 계산값이며 실측이 아닙니다. Pi 4 는 1 부터 확인합니다(추정).
+
+## 업데이트
+
+설치 명령을 다시 실행합니다. 우리 패키지만 다시 설치하므로 torch 는 다시 받지 않고, 돌던 서비스는 멈췄다가 다시 시작하며
+설정은 건드리지 않습니다. 오프라인은 새 묶음에서 `setup` 을 다시 실행합니다.
+깨진 설치는 `--force`(환경변수 `VIDEO_ANALYZER_YOLO_FORCE=1`)로 전부 다시 설치합니다.
+
+## 제거
+
+```bash
+curl -fsSL https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/uninstall.sh | bash
+```
+
+```powershell
+irm https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/uninstall.ps1 | iex
+```
+
+등록한 서비스와 `background start` 실행을 멈추고 프로그램을 지웁니다. 설정·로그·모델·녹화·원시 데이터와 uv·Python 은 남기고
+경로를 알려 줍니다. 서비스를 해제하지 못하면 프로그램을 지우지 않고 종료 코드 1 로 끝납니다(Windows 는 관리자 PowerShell 에서 다시 실행).
+
+## 문서
+
+| 자료 | 내용 |
+|---|---|
+| [Release](https://github.com/E4-Python/video-analyzer-yolo-dist/releases) | wheel·설치 스크립트·`SHA256SUMS`(판 고정 설치) |
+| [config.example.yaml](https://github.com/E4-Python/video-analyzer-yolo-dist/raw/main/config.example.yaml) | 예시 설정 |
 
 ## 안내
 
