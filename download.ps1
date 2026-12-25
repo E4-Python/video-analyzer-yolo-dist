@@ -20,7 +20,7 @@
     $tmpDir = $null
     try {
         # Release 첨부 때 CI(scripts/fill_install_tags.py)가 채움
-        $AppTag = 'v0.3.0'
+        $AppTag = 'v0.4.0'
         $AppDistUrl = if ($env:VIDEO_ANALYZER_YOLO_DIST_URL) { $env:VIDEO_ANALYZER_YOLO_DIST_URL } else { 'https://github.com/E4-Python/video-analyzer-yolo-dist/releases/download' }
 
         function Note([string]$Message) { [Console]::Error.WriteLine($Message) }
